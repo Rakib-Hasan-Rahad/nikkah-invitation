@@ -115,8 +115,10 @@ button{font:inherit;cursor:pointer}
   -webkit-mask-composite:source-in;
           mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 78%,transparent 100%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);
           mask-composite:intersect}
-.scrollcue{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(1.2*var(--vh) + env(safe-area-inset-bottom));font-size:13px;color:var(--maroon);font-size:15px;letter-spacing:.2em;text-transform:uppercase;display:grid;justify-items:center;gap:6px;text-decoration:none;opacity:0;transition:opacity .8s}
+.scrollcue{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(58px + env(safe-area-inset-bottom));font-size:13px;color:var(--maroon);font-size:15px;letter-spacing:.2em;text-transform:uppercase;display:flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none;opacity:0;transition:opacity .8s;
+  background:rgba(251,246,236,.92);border:1px solid var(--champ);border-radius:999px;padding:6px 14px 6px 16px;box-shadow:0 6px 18px rgba(74,18,32,.18);font-weight:600}
 .hero.done .scrollcue{opacity:1}
+.scrollcue .mouse{display:none}
 .mouse{width:24px;height:38px;border:2px solid var(--gold);border-radius:14px;position:relative}
 .mouse::after{content:"";position:absolute;left:50%;top:7px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--maroon);animation:wheel 1.6s ease-in-out infinite}
 @keyframes wheel{0%{opacity:0;transform:translateY(0)}30%{opacity:1}100%{opacity:0;transform:translateY(12px)}}
@@ -213,6 +215,19 @@ footer p{margin:8px auto 0;max-width:32ch}
 
 .fx{position:fixed;z-index:70;pointer-events:none;width:14px;height:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
+/* auto-scroll pill (bottom left) - quiet, so it does not compete with the invitation */
+#autobar{position:fixed;z-index:58;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:7px;
+  max-width:calc(100vw - 20px);min-height:40px;padding:4px 12px 4px 5px;border-radius:999px;border:1px solid rgba(217,192,138,.6);
+  background:rgba(74,18,32,.9);color:var(--ivory);text-align:left;font-family:var(--serif);opacity:.5;transition:opacity .4s,transform .4s}
+#autobar[hidden]{display:none}
+#autobar.hold,#autobar:hover,#autobar:focus-visible{opacity:.95}
+#autobar.hide{opacity:0;transform:translateY(12px);pointer-events:none}
+#autobar .ring{width:24px;height:24px;flex:none;transform:rotate(-90deg)}
+#autobar .ring circle{fill:none;stroke-width:3}
+#autobar .ring .bg{stroke:rgba(217,192,138,.3)}
+#autobar .ring .fg{stroke:var(--gold-l);stroke-dasharray:94.25;stroke-linecap:round;transition:stroke-dashoffset .12s linear}
+#ab-main{display:block;font-size:13px;font-weight:700;line-height:1.15}
+#ab-sub{display:block;font-size:12px;line-height:1.2;opacity:.85}
 </style>
 </head>
 <body class="locked">
@@ -223,6 +238,11 @@ footer p{margin:8px auto 0;max-width:32ch}
   <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>
 </button>
 <audio id="music" src="assets/music.mp3" loop preload="auto"></audio>
+<!-- auto-scroll status / toggle (bottom left) -->
+<button id="autobar" type="button" hidden aria-label="Auto-scroll is on. Tap to turn it off.">
+  <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" id="ab-ring" cx="18" cy="18" r="15"/></svg>
+  <span><b id="ab-main">Auto-scroll on</b><small id="ab-sub">Next page in 5s · tap to stop</small></span>
+</button>
 
 <!-- 1. opening: doors with Bismillah and Tap to Open -->
 <div id="doors">
@@ -444,7 +464,7 @@ footer p{margin:8px auto 0;max-width:32ch}
     setTimeout(function () { doors.classList.add('gone'); }, 2600 * t);
     setTimeout(function () { hero.classList.add('pulled'); }, 1750 * t);
     setTimeout(function () { hero.classList.add('dropped'); }, 3550 * t);
-    setTimeout(function () { hero.classList.add('done'); document.body.classList.remove('locked'); }, 4650 * t);
+    setTimeout(function () { hero.classList.add('done'); document.body.classList.remove('locked'); startAuto(); }, 4650 * t);
     setTimeout(petals, 3250 * t);
   }
   $('tap').addEventListener('click', openInvite);
@@ -594,6 +614,84 @@ footer p{margin:8px auto 0;max-width:32ch}
     m.classList.toggle('show', show);
     $('calbtn').setAttribute('aria-expanded', show ? 'true' : 'false');
   });
+
+  /* ---------- auto-scroll: 5 s without a touch moves to the next page ---------- */
+  var IDLE = 5000, REVEAL_WAIT = 3000;
+  var pages = ['hero', 'date', 'countdown', 'program', 'venue'].map($);
+  var bar = $('autobar'), abMain = $('ab-main'), abSub = $('ab-sub'), abRing = $('ab-ring');
+  var A = { on: true, started: false, holding: false, touched: false, busy: false, left: IDLE, total: IDLE, ended: false, timer: null, busyTimer: null, lastY: 0 };
+
+  function curIndex() {
+    var y = window.innerHeight * 0.4;
+    for (var i = pages.length - 1; i >= 0; i--) if (pages[i].getBoundingClientRect().top <= y) return i;
+    return 0;
+  }
+  function render() {
+    var secs = Math.max(1, Math.ceil(A.left / 1000)), main, sub, frac = A.left / A.total;
+    bar.classList.toggle('off', !A.on);
+    bar.classList.toggle('hold', A.holding);
+    if (A.ended) { main = 'Last page'; sub = 'Auto-scroll finished'; frac = 0; }
+    else if (!A.on) { main = 'Auto-scroll off'; sub = 'Tap here to turn it on'; frac = 1; }
+    else if (A.holding) { main = 'Paused'; sub = 'Holding while you touch'; frac = 1; }
+    else if (pages[curIndex()].id === 'date' && !revealed && A.total === IDLE && !A.touched) { main = 'Auto-scroll on'; sub = 'Showing the date in ' + secs + 's · tap to stop'; }
+    else if (A.touched) { main = 'Paused'; sub = 'Continues in ' + secs + 's · tap to stop'; }
+    else { main = 'Auto-scroll on'; sub = 'Next page in ' + secs + 's · tap to stop'; }
+    abMain.textContent = main; abSub.textContent = sub;
+    abRing.style.strokeDashoffset = (94.25 * (1 - frac)).toFixed(2);
+    bar.setAttribute('aria-label', A.on ? 'Auto-scroll is on. Tap to turn it off.' : 'Auto-scroll is off. Tap to turn it on.');
+  }
+  function settle() { A.busy = false; clearTimeout(A.busyTimer); A.lastY = window.scrollY; }
+  function advance() {
+    var i = curIndex(), r = pages[i].getBoundingClientRect(), target = null;
+    if (pages[i].id === 'date' && !revealed) {            /* older guests may not scratch: reveal it for them */
+      finish(); A.left = A.total = REVEAL_WAIT; A.touched = false; return;
+    }
+    if (r.bottom > window.innerHeight + 80) target = window.scrollY + window.innerHeight - 80;   /* tall page: show the rest of it first */
+    else if (i < pages.length - 1) target = window.scrollY + pages[i + 1].getBoundingClientRect().top;
+    if (target === null) { endAuto(); return; }
+    A.busy = true; A.touched = false; A.left = A.total = IDLE;
+    window.scrollTo({ top: target, behavior: reduce ? 'instant' : 'smooth' });
+    A.busyTimer = setTimeout(settle, 1800);
+  }
+  function endAuto() {
+    A.ended = true; render();
+    clearInterval(A.timer);
+    setTimeout(function () { bar.classList.add('hide'); }, 5000);
+  }
+  function autoTick() {
+    if (A.ended) return;
+    if (A.on && !A.holding && !A.busy) {
+      A.left -= 100;
+      if (A.left <= 0) advance();
+    }
+    if (!A.busy && curIndex() === pages.length - 1 && A.on && !A.ended && pages[pages.length - 1].getBoundingClientRect().bottom <= window.innerHeight + 80) endAuto();
+    else render();
+  }
+  function startAuto() {
+    if (A.started) return;
+    A.started = true; A.left = A.total = IDLE; A.lastY = window.scrollY;
+    bar.hidden = false; render();
+    A.timer = setInterval(autoTick, 100);
+  }
+  function interact(e) {
+    if (!A.started || A.ended) return;
+    if (e && e.target && e.target.closest && e.target.closest('#autobar')) return;
+    settle(); A.touched = true; A.left = A.total = IDLE; render();
+  }
+  bar.addEventListener('click', function () {
+    if (A.ended) return;
+    A.on = !A.on; A.touched = false; A.left = A.total = IDLE; render();
+  });
+  document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#autobar')) return; A.holding = true; interact(e); }, true);
+  document.addEventListener('touchstart', function (e) { if (e.target.closest && e.target.closest('#autobar')) return; A.holding = true; interact(e); }, { capture: true, passive: true });
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(function (t) {
+    document.addEventListener(t, function () { if (A.holding) { A.holding = false; interact(); } }, true);
+  });
+  ['wheel', 'keydown'].forEach(function (t) { window.addEventListener(t, interact, { passive: true }); });
+  window.addEventListener('scroll', function () {   /* a real scroll by the guest, not a small layout adjustment */
+    if (!A.busy && Math.abs(window.scrollY - A.lastY) > 40) interact();
+  }, { passive: true });
+  if ('onscrollend' in window) window.addEventListener('scrollend', function () { if (A.busy) settle(); });
 })();
 </script>
 </body>
