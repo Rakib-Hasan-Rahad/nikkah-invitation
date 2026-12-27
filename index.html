@@ -266,6 +266,7 @@ footer p{margin:8px auto 0;max-width:32ch}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .rsend{width:100%;margin-top:26px;font-size:19px}
 .rsend[disabled]{opacity:.65;cursor:wait}
+.rsend.soon[disabled]{opacity:.55;cursor:default;box-shadow:none}
 .rstatus{min-height:1.4em;margin:12px 0 0;text-align:center;color:var(--maroon);font-size:17px}
 .rstatus.err{color:var(--maroon-l);font-weight:600}
 .rdone{margin:26px auto 0;max-width:380px}
@@ -742,7 +743,6 @@ footer p{margin:8px auto 0;max-width:32ch}
      - Each submission has an id, so a retry is never recorded twice.
      - Each phone has a guest key, so "Change my response" updates the same row.
      - If sending fails, the answers stay on the page (and in this browser) and can be sent again. */
-  if (!RSVP_URL) $('rsvp').hidden = true;   /* not connected to the sheet yet: hide the form so no reply can be lost */
   var LS_GUEST = 'nikkah-rsvp-guest', LS_DONE = 'nikkah-rsvp-done', LS_PENDING = 'nikkah-rsvp-pending';
   var rsvpSent = false, sending = false;
   var form = $('rform'), nameIn = $('r-name'), countIn = $('r-count'), countBox = $('r-countbox'), status = $('r-status'), sendBtn = $('r-send');
@@ -823,7 +823,7 @@ footer p{margin:8px auto 0;max-width:32ch}
     if (!att) { showErr('e-att', true); ok = false; firstBad = firstBad || form.querySelector('input[name=attending]'); }
     if (att && accepts() && (isNaN(n) || n < 1 || n > 20 || String(n) !== String(countIn.value).trim())) { showErr('e-count', true); countIn.classList.add('bad'); ok = false; firstBad = firstBad || countIn; }
     if (!ok) { if (firstBad) firstBad.focus(); return; }
-    if (!RSVP_URL) { status.className = 'rstatus err'; status.textContent = 'RSVP is not connected yet (preview copy). Nothing was saved.'; return; }
+    if (!RSVP_URL) { status.className = 'rstatus'; status.textContent = 'Online RSVP will open very soon. Please check back.'; return; }
     /* same answers as a failed attempt reuse its id, so the sheet can drop the duplicate */
     var prev = load(LS_PENDING);
     var same = prev && prev.name === name && prev.attending === att && prev.count === n;
@@ -833,6 +833,10 @@ footer p{margin:8px auto 0;max-width:32ch}
     });
   });
 
+  if (!RSVP_URL) {   /* not connected to the sheet yet: the page is shown, but nothing can be sent (so no reply is lost) */
+    sendBtn.disabled = true; sendBtn.classList.add('soon'); sendBtn.textContent = 'RSVP opens soon';
+    status.textContent = 'Online RSVP will open very soon. Please check back.';
+  }
   (function initRsvp() {
     var d = load(LS_DONE), pend = load(LS_PENDING);
     if (pend && RSVP_URL) {               /* an earlier attempt never got a reply: fill it in so it can be sent again */
