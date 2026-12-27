@@ -109,7 +109,8 @@ button{font:inherit;cursor:pointer}
 .content .heart{width:calc(2.2*var(--vh));height:calc(2.2*var(--vh));min-width:14px;min-height:14px;color:var(--maroon);margin-bottom:calc(.4*var(--vh))}
 .invite{max-width:24ch;text-wrap:balance;font-style:italic;font-size:min(4.6vw,calc(2.4*var(--vh)),22px);line-height:1.35;color:var(--maroon);margin:0}
 .name{font-size:min(11.5vw,calc(6.6*var(--vh)),76px);line-height:1.1;margin:calc(.4*var(--vh)) 0 0;padding:0 .3em;white-space:nowrap}
-.parent{font-size:min(4vw,calc(2.1*var(--vh)),18px);color:var(--ink);margin:0;letter-spacing:.02em}
+.parent{font-size:min(4vw,calc(2.1*var(--vh)),18px);color:var(--ink);margin:0;letter-spacing:.02em;line-height:1.35}
+.parent .nb{white-space:nowrap}
 .amp{font-family:var(--script);font-size:min(10vw,calc(5*var(--vh)),58px);color:var(--maroon);line-height:1;margin:calc(.3*var(--vh)) 0 calc(-.6*var(--vh))}
 .honor{text-wrap:balance;font-size:min(4.3vw,calc(2.2*var(--vh)),19px);color:var(--maroon-d);max-width:34ch;margin:calc(1.2*var(--vh)) auto 0;line-height:1.45}
 .couple{position:relative;z-index:3;flex:1 1 0;min-height:0;width:100%;max-width:760px;object-fit:cover;object-position:50% 45%;margin-top:calc(.6*var(--vh));
@@ -344,10 +345,10 @@ footer p{margin:8px auto 0;max-width:32ch}
     <svg class="heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.2 0 3.6 1.2 5.2 3.1 1.6-1.9 3-3.1 5.2-3.1 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>
     <p class="invite">We invite you to the Nikkah&nbsp;ceremony&nbsp;of</p>
     <h1 class="name script gold">Maliha Hossein</h1>
-    <p class="parent">Daughter of Bakul Hossein</p>
+    <p class="parent">Daughter of Rokeya Sultana <span class="nb">and Bakul Hossain</span></p>
     <div class="amp">And</div>
     <h1 class="name script gold">Rakib Hasan Rahad</h1>
-    <p class="parent">Son of MD Moinul Hossain</p>
+    <p class="parent">Son of Halima Begum <span class="nb">and MD Moinul Hossain</span></p>
     <p class="honor">We would be honored by your gracious presence and cherished duas as we embark on this blessed journey together.</p>
   </div>
   <img class="couple" src="assets/couple.jpg" alt="Illustration of the bride and groom signing their Nikah papers on a floral stage">
@@ -793,7 +794,7 @@ footer p{margin:8px auto 0;max-width:32ch}
       var d = { name: payload.name, attending: payload.attending, count: payload.count, at: new Date().toISOString() };
       store(LS_DONE, d); store(LS_PENDING, null);
       showDone(d);
-      if (A.started && !A.ended) { A.touched = false; A.left = A.total = IDLE; }
+      if (A.started && !A.ended) { A.touched = false; A.left = A.total = dwell('rsvp'); }
     }).catch(function (err) {
       status.className = 'rstatus err';
       status.textContent = 'Sorry, your RSVP could not be sent (' + (err && err.name === 'AbortError' ? 'no reply' : 'connection problem') + '). Your answers are kept. Please check your internet and tap Send RSVP again.';
@@ -865,7 +866,11 @@ footer p{margin:8px auto 0;max-width:32ch}
   } else document.querySelectorAll('section.block').forEach(function (el) { el.classList.add('seen'); });
 
   /* ---------- auto-scroll: 5 s without a touch moves to the next page ---------- */
-  var IDLE = 5000, REVEAL_WAIT = 3000, RSVP_IDLE = 12000;
+  var IDLE = 5000, REVEAL_WAIT = 3000;
+  /* seconds each page stays before auto-scroll moves on (others: IDLE = 5 s).
+     Date page: 7 s in total; if the guest has not scratched, the date is revealed for them after 4 s and shown for 3 s. */
+  var DWELL = { hero: 8000, date: 7000, program: 8000, rsvp: 8000 };
+  function dwell(id) { var t = DWELL[id] || IDLE; if (id === 'date' && !revealed) t -= REVEAL_WAIT; return t; }
   var pages = ['hero', 'date', 'program', 'venue', 'rsvp', 'countdown'].map($).filter(function (el) { return !el.hidden; });
   var bar = $('autobar'), abRing = $('ab-ring'), lastLabel = '';
   var A = { on: true, started: false, holding: false, touched: false, busy: false, left: IDLE, total: IDLE, ended: false, timer: null, busyTimer: null, lastY: 0 };
@@ -889,6 +894,7 @@ footer p{margin:8px auto 0;max-width:32ch}
   }
 
   function settle() { stopGlide(); A.busy = false; clearTimeout(A.busyTimer); A.lastY = window.scrollY; }
+  function atBottom() { return window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2; }
   function advance() {
     var i = curIndex(), r = pages[i].getBoundingClientRect(), target = null;
     if (pages[i].id === 'date' && !revealed) {            /* older guests may not scratch: reveal it for them */
@@ -896,9 +902,9 @@ footer p{margin:8px auto 0;max-width:32ch}
     }
     if (r.bottom > window.innerHeight + 80) target = window.scrollY + window.innerHeight - 80;   /* tall page: show the rest of it first */
     else if (i < pages.length - 1) target = window.scrollY + pages[i + 1].getBoundingClientRect().top;
-    if (target === null) { endAuto(); return; }
+    if (target === null || atBottom()) { endAuto(); return; }   /* last page reached */
     A.busy = true; A.touched = false;
-    A.left = A.total = (i + 1 < pages.length && pages[i + 1].id === 'rsvp') || pages[i].id === 'rsvp' ? RSVP_IDLE : IDLE;
+    A.left = A.total = r.bottom > window.innerHeight + 80 ? IDLE : dwell(pages[i + 1].id);   /* rest of a tall page: 5 s */
     glide(target, settle);
     A.busyTimer = setTimeout(settle, 3200);
   }
@@ -917,27 +923,27 @@ footer p{margin:8px auto 0;max-width:32ch}
   function autoTick() {
     if (A.ended) return;
     if (A.on && !A.holding && !A.busy) {
-      if (formBusy()) { A.touched = true; A.left = A.total = RSVP_IDLE; }
+      if (formBusy()) { A.touched = true; A.left = A.total = dwell('rsvp'); }
       A.left -= 100;
       if (A.left <= 0) advance();
     }
-    if (!A.busy && curIndex() === pages.length - 1 && A.on && !A.ended && pages[pages.length - 1].getBoundingClientRect().bottom <= window.innerHeight + 80) endAuto();
+    if (!A.busy && A.on && !A.ended && ((curIndex() === pages.length - 1 && pages[pages.length - 1].getBoundingClientRect().bottom <= window.innerHeight + 80) || (curIndex() >= pages.length - 2 && atBottom()))) endAuto();
     else render();
   }
   function startAuto() {
     if (A.started) return;
-    A.started = true; A.left = A.total = IDLE; A.lastY = window.scrollY;
+    A.started = true; A.left = A.total = dwell('hero'); A.lastY = window.scrollY;
     bar.hidden = false; render();
     A.timer = setInterval(autoTick, 100);
   }
   function interact(e) {
     if (!A.started || A.ended) return;
     if (e && e.target && e.target.closest && e.target.closest('#autobar')) return;
-    settle(); A.touched = true; A.left = A.total = pages[curIndex()].id === 'rsvp' ? RSVP_IDLE : IDLE; render();
+    settle(); A.touched = true; A.left = A.total = dwell(pages[curIndex()].id); render();
   }
   bar.addEventListener('click', function () {
     if (A.ended) return;
-    A.on = !A.on; A.touched = false; A.left = A.total = IDLE; render();
+    A.on = !A.on; A.touched = false; A.left = A.total = dwell(pages[curIndex()].id); render();
   });
   document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#autobar')) return; A.holding = true; interact(e); }, true);
   document.addEventListener('touchstart', function (e) { if (e.target.closest && e.target.closest('#autobar')) return; A.holding = true; interact(e); }, { capture: true, passive: true });
