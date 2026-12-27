@@ -5,16 +5,17 @@ CALSCALE:GREGORIAN
 METHOD:PUBLISH
 BEGIN:VEVENT
 UID:maliha-rahad-nikkah-20270109@invitation
-DTSTAMP:20261227T080000Z
+DTSTAMP:20261227T090000Z
+SEQUENCE:1
 DTSTART:20270109T190000Z
 DTEND:20270110T003000Z
 SUMMARY:Nikkah of Maliha & Rahad
 LOCATION:Continental Palace (Zeera Plov Restaurant & Cafe)\, 23826 104th A
  ve SE\, Kent\, WA 98031
 DESCRIPTION:Nikah ceremony 11:00 AM\, Dhuhr prayer 12:00 PM\, lunch 1:00 P
- M\, family portraits\, games and wedding speeches 2:00 to 4:30 PM. Your p
- resence and duas are the most precious gift to us. Invitation: https://ra
- kib-hasan-rahad.github.io/nikkah-invitation/
+ M\, family portraits and celebrations 2:00 to 4:30 PM. Your presence and 
+ duas are the most precious gift to us. Invitation: https://rakib-hasan-ra
+ had.github.io/nikkah-invitation/
 URL:https://rakib-hasan-rahad.github.io/nikkah-invitation/
 BEGIN:VALARM
 TRIGGER:-P1D
